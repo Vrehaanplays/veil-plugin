@@ -311,6 +311,20 @@
   function Btn(t, onPress) {
     return h(RN.TouchableOpacity, { onPress, style: { paddingHorizontal: 8, paddingVertical: 4, backgroundColor: "#4e5058", borderRadius: 6, marginLeft: 6 } }, h(RN.Text, { style: { color: "#fff" } }, t));
   }
+  function diagnostics() {
+    const parts = {
+      "Flux dispatcher": Flux == null ? void 0 : Flux.dispatch,
+      "MessageActions.fetchMessages": MessageActions == null ? void 0 : MessageActions.fetchMessages,
+      "GuildStore": GuildStore,
+      "UserStore": UserStore,
+      "ChannelStore": ChannelStore,
+      "RelationshipStore": RelationshipStore,
+      "REST delete fn": restFn,
+      "GuildActions.leaveGuild": GuildActions == null ? void 0 : GuildActions.leaveGuild,
+      "SelectedChannelStore": findByStoreName("SelectedChannelStore")
+    };
+    return Object.entries(parts).map(([k, v]) => `${v ? "OK     " : "MISSING"}  ${k}`);
+  }
   function Settings() {
     const [, tick] = React.useReducer((n) => n + 1, 0);
     const [msg, setMsg] = React.useState("");
@@ -375,7 +389,9 @@
             tick();
           })
         ));
-      })
+      }),
+      h(RN.Text, { style: { color: "#999", padding: 14 } }, "DIAGNOSTICS (send me a screenshot of this)"),
+      h(RN.Text, { style: { color: "#fff", paddingHorizontal: 14, paddingBottom: 40, fontFamily: "Menlo" } }, diagnostics().join("\n"))
     );
   }
   var entry_default = {
