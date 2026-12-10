@@ -34,25 +34,25 @@
   });
   var SPOILER_RE = /\|\|[\s\S]+?\|\|/;
   function matchRules(msg, rules2 = DEFAULT_RULES) {
-    var _a3, _b, _c, _d, _e, _f, _g;
+    var _a4, _b2, _c2, _d2, _e, _f, _g;
     const hits = [];
-    const content = (_a3 = msg.content) != null ? _a3 : "";
+    const content = (_a4 = msg.content) != null ? _a4 : "";
     if (rules2.spoilers) {
       const inText = SPOILER_RE.test(content);
-      const inFile = ((_b = msg.attachments) != null ? _b : []).some((a) => {
-        var _a4;
-        return /^SPOILER_/i.test((_a4 = a.filename) != null ? _a4 : "");
+      const inFile = ((_b2 = msg.attachments) != null ? _b2 : []).some((a) => {
+        var _a5;
+        return /^SPOILER_/i.test((_a5 = a.filename) != null ? _a5 : "");
       });
       if (inText || inFile) hits.push("spoiler");
     }
     if (rules2.prefix && content.trimStart().toUpperCase().startsWith(rules2.prefix.toUpperCase())) {
       hits.push("prefix");
     }
-    if ((_c = rules2.keywords) == null ? void 0 : _c.length) {
+    if ((_c2 = rules2.keywords) == null ? void 0 : _c2.length) {
       const lower = content.toLowerCase();
       if (rules2.keywords.some((k) => k && lower.includes(k.toLowerCase()))) hits.push("keyword");
     }
-    if ((_e = rules2.userIds) == null ? void 0 : _e.includes((_d = msg.author) == null ? void 0 : _d.id)) hits.push("user");
+    if ((_e = rules2.userIds) == null ? void 0 : _e.includes((_d2 = msg.author) == null ? void 0 : _d2.id)) hits.push("user");
     if (msg.guildId && ((_f = rules2.guildIds) == null ? void 0 : _f.includes(msg.guildId))) hits.push("guild");
     if ((_g = rules2.channelIds) == null ? void 0 : _g.includes(msg.channelId)) hits.push("channel");
     return hits;
@@ -121,15 +121,15 @@
     const selected = /* @__PURE__ */ new Set();
     let cancelled = false;
     async function leaveWithRetry(id) {
-      var _a3;
+      var _a4;
       for (let attempt = 0; attempt <= maxRetries; attempt++) {
         const r = await api.leaveGuild(id);
         if (r.status >= 200 && r.status < 300) return { id, ok: true };
         if (r.status === 429) {
-          await sleep(Math.ceil(((_a3 = r.retryAfter) != null ? _a3 : 2) * 1e3));
+          await sleep(Math.ceil(((_a4 = r.retryAfter) != null ? _a4 : 2) * 1e3));
           continue;
         }
-        return { id, ok: false, reason: `http ${r.status}` };
+        return { id, ok: false, reason: `http ${r.status}${r.error ? `: ${r.error}` : ""}` };
       }
       return { id, ok: false, reason: "rate limited" };
     }
@@ -206,10 +206,10 @@
       },
       /** Apply any single-user action to many people; failures don't stop the batch. */
       async bulk(action, userIds, { delayMs = 800, sleep = (ms) => new Promise((r) => setTimeout(r, ms)) } = {}) {
-        var _a3;
+        var _a4;
         const results = [];
         for (let i = 0; i < userIds.length; i++) {
-          results.push((_a3 = await this[action](userIds[i])) != null ? _a3 : { id: userIds[i], ok: true });
+          results.push((_a4 = await this[action](userIds[i])) != null ? _a4 : { id: userIds[i], ok: true });
           if (action !== "hide" && action !== "unhide" && i < userIds.length - 1) await sleep(delayMs);
         }
         return results;
@@ -235,29 +235,48 @@
   var RelationshipStore = findByStoreName("RelationshipStore");
   var Rest = findByProps("getAPIBaseURL", "get");
   var session = createSession({ retainAcrossBackground: storage.retain });
-  var del = (url) => Rest.del({ url }).then(() => ({ status: 204 }), (e) => {
-    var _a3, _b;
-    return { status: (_a3 = e == null ? void 0 : e.status) != null ? _a3 : 500, retryAfter: (_b = e == null ? void 0 : e.body) == null ? void 0 : _b.retry_after };
-  });
+  var GuildActions = findByProps("leaveGuild");
+  var _a3, _b, _c, _d;
+  var restFn = (_d = (_a3 = Rest == null ? void 0 : Rest.del) != null ? _a3 : Rest == null ? void 0 : Rest.delete) != null ? _d : (_c = (_b = findByProps("HTTP")) == null ? void 0 : _b.HTTP) == null ? void 0 : _c.del;
+  var del = async (url) => {
+    var _a4, _b2, _c2, _d2, _e, _f, _g;
+    if (!restFn) return { status: 0, error: "no REST delete function found" };
+    try {
+      await restFn.call(Rest, { url });
+      return { status: 204 };
+    } catch (e) {
+      return { status: (_c2 = (_b2 = e == null ? void 0 : e.status) != null ? _b2 : (_a4 = e == null ? void 0 : e.body) == null ? void 0 : _a4.status) != null ? _c2 : 500, retryAfter: (_d2 = e == null ? void 0 : e.body) == null ? void 0 : _d2.retry_after, error: (_g = (_f = (_e = e == null ? void 0 : e.body) == null ? void 0 : _e.message) != null ? _f : e == null ? void 0 : e.message) != null ? _g : String(e) };
+    }
+  };
+  var leaveGuild = async (id) => {
+    const r = await del(`/users/@me/guilds/${id}`);
+    if (r.status === 204 || !(GuildActions == null ? void 0 : GuildActions.leaveGuild)) return r;
+    try {
+      await GuildActions.leaveGuild(id);
+      return { status: 204 };
+    } catch {
+      return r;
+    }
+  };
   var me = () => UserStore.getCurrentUser().id;
   var friends = createFriendManager({
     rules,
     api: { removeFriend: (id) => del(`/users/@me/relationships/${id}`), dmChannelOf: (id) => {
-      var _a3;
-      return (_a3 = ChannelStore.getDMFromUserId(id)) != null ? _a3 : null;
+      var _a4;
+      return (_a4 = ChannelStore.getDMFromUserId(id)) != null ? _a4 : null;
     } },
     onChange: () => reloadOpenChannel()
   });
   var leaver = createBulkLeave({
-    api: { leaveGuild: (id) => del(`/users/@me/guilds/${id}`) },
+    api: { leaveGuild },
     ownerOf: (id) => {
-      var _a3;
-      return ((_a3 = GuildStore.getGuild(id)) == null ? void 0 : _a3.ownerId) === me();
+      var _a4;
+      return ((_a4 = GuildStore.getGuild(id)) == null ? void 0 : _a4.ownerId) === me();
     }
   });
   function reloadOpenChannel() {
-    var _a3, _b;
-    const id = (_b = (_a3 = findByStoreName("SelectedChannelStore")) == null ? void 0 : _a3.getChannelId) == null ? void 0 : _b.call(_a3);
+    var _a4, _b2;
+    const id = (_b2 = (_a4 = findByStoreName("SelectedChannelStore")) == null ? void 0 : _a4.getChannelId) == null ? void 0 : _b2.call(_a4);
     if (!id) return;
     Flux.dispatch({ type: "CLEAR_MESSAGES", channelId: id });
     MessageActions.fetchMessages({ channelId: id, limit: 50 });
@@ -282,8 +301,8 @@
     unpatch.push(() => sub.remove());
   }
   function toMsg(m) {
-    var _a3, _b, _c, _d, _e, _f, _g, _h;
-    return { id: m.id, channelId: (_a3 = m.channel_id) != null ? _a3 : m.channelId, guildId: (_e = (_d = m.guild_id) != null ? _d : (_c = ChannelStore.getChannel((_b = m.channel_id) != null ? _b : m.channelId)) == null ? void 0 : _c.guild_id) != null ? _e : null, author: { id: (_f = m.author) == null ? void 0 : _f.id }, content: (_g = m.content) != null ? _g : "", timestamp: m.timestamp, attachments: ((_h = m.attachments) != null ? _h : []).map((a) => ({ filename: a.filename })) };
+    var _a4, _b2, _c2, _d2, _e, _f, _g, _h;
+    return { id: m.id, channelId: (_a4 = m.channel_id) != null ? _a4 : m.channelId, guildId: (_e = (_d2 = m.guild_id) != null ? _d2 : (_c2 = ChannelStore.getChannel((_b2 = m.channel_id) != null ? _b2 : m.channelId)) == null ? void 0 : _c2.guild_id) != null ? _e : null, author: { id: (_f = m.author) == null ? void 0 : _f.id }, content: (_g = m.content) != null ? _g : "", timestamp: m.timestamp, attachments: ((_h = m.attachments) != null ? _h : []).map((a) => ({ filename: a.filename })) };
   }
   var h = React.createElement;
   function Row(label, right, onPress) {
@@ -337,12 +356,13 @@
       ))),
       Btn("Leave selected servers", async () => {
         const r = await leaver.run();
-        setMsg(`left ${r.filter((x) => x.ok).length}/${r.length}`);
+        const bad = r.find((x) => !x.ok);
+        setMsg(`left ${r.filter((x) => x.ok).length}/${r.length}${bad ? ` \u2014 ${bad.reason}` : ""}`);
       }),
       h(RN.Text, { style: { color: "#999", padding: 14 } }, "FRIENDS"),
       ...friendIds.map((id) => {
-        var _a3, _b;
-        return Row((_b = (_a3 = UserStore.getUser(id)) == null ? void 0 : _a3.username) != null ? _b : id, h(
+        var _a4, _b2;
+        return Row((_b2 = (_a4 = UserStore.getUser(id)) == null ? void 0 : _a4.username) != null ? _b2 : id, h(
           RN.View,
           { style: { flexDirection: "row" } },
           Btn(rules.userIds.includes(id) ? "Unhide" : "Hide", () => (rules.userIds.includes(id) ? friends.unhide(id) : friends.hide(id)) || tick()),
