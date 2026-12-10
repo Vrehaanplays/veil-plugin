@@ -1,6 +1,6 @@
 {
   "name": "Veil",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Hidden-message mode, bulk server leave, unfriend and hide.",
   "authors": [
     {
@@ -11,5 +11,5 @@
   "vendetta": {
     "icon": "ic_eye"
   },
-  "hash": "2a3d00df10f03054222217ebb5973763936697d77db7d4125ca5d3bc25dcfdfb"
+  "hash": "9c9c79b3e3cce601cf902653d42eea7bba2178d61b3a42af01350cf17fd9acc9"
 }

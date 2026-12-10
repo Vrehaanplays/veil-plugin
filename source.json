@@ -1,0 +1,24 @@
+{
+  "name": "Veil",
+  "identifier": "io.github.vrehaanplays.veil",
+  "subtitle": "Discord with Endcord + Veil",
+  "apps": [
+    {
+      "name": "Discord (Endcord)",
+      "bundleIdentifier": "com.hammerandchisel.discord",
+      "developerName": "Endcord",
+      "subtitle": "Modded Discord",
+      "localizedDescription": "Discord with the Endcord mod. Install the Veil plugin from the plugins menu.",
+      "iconURL": "https://vrehaanplays.github.io/veil-plugin/icon.png",
+      "versions": [
+        {
+          "version": "1.0.8",
+          "date": "2026-11-16T23:37:42Z",
+          "downloadURL": "https://github.com/Endcord/endcord-mobile/releases/download/ios-v1.0.8/Endcord.ipa",
+          "size": 107655920,
+          "minOSVersion": "16.0"
+        }
+      ]
+    }
+  ]
+}

@@ -257,50 +257,6 @@
   }
 
   // src/extras.js
-  var fnv = (str) => {
-    let h2 = 2166136261;
-    for (let i = 0; i < str.length; i++) {
-      h2 ^= str.charCodeAt(i);
-      h2 = Math.imul(h2, 16777619) >>> 0;
-    }
-    return h2 >>> 0;
-  };
-  function hashPin(pin, salt) {
-    let v = salt + pin;
-    for (let i = 0; i < 2e3; i++) v = fnv(salt + v).toString(36) + salt;
-    return fnv(v).toString(36);
-  }
-  function createLock(store, { maxTries = 5, cooldownMs = 3e4, now = () => Date.now() } = {}) {
-    let fails = 0;
-    let lockedUntil = 0;
-    return {
-      hasPin: () => !!store.pinHash,
-      setPin(pin) {
-        store.pinSalt = Math.random().toString(36).slice(2);
-        store.pinHash = hashPin(pin, store.pinSalt);
-      },
-      clearPin() {
-        delete store.pinHash;
-        delete store.pinSalt;
-      },
-      /** @returns {{ok:boolean, locked?:number}} locked = ms remaining when in cooldown */
-      verify(pin) {
-        if (!store.pinHash) return { ok: true };
-        const t = now();
-        if (t < lockedUntil) return { ok: false, locked: lockedUntil - t };
-        if (hashPin(pin, store.pinSalt) === store.pinHash) {
-          fails = 0;
-          return { ok: true };
-        }
-        if (++fails >= maxTries) {
-          fails = 0;
-          lockedUntil = t + cooldownMs;
-          return { ok: false, locked: cooldownMs };
-        }
-        return { ok: false };
-      }
-    };
-  }
   var exportRules = (rules2) => JSON.stringify({ veil: 1, rules: rules2 }, null, 2);
   function importRules(text, target) {
     let data;
@@ -364,27 +320,6 @@
   var QUIET = { from: "22:00", to: "07:00" };
   var rulesView = new Proxy(rules, { get: (t, k) => k === "quietHours" ? storage.quiet ? { active: () => inQuietHours(QUIET) } : void 0 : t[k] });
   var session = createSession({ retainAcrossBackground: storage.retain, idleTimeoutMs: storage.idleMin * 6e4 });
-  var lock = createLock(storage);
-  function requestHidden() {
-    if (!lock.hasPin()) return session.enterHidden();
-    RN.Alert.prompt("Hidden mode", "Enter PIN", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Unlock", onPress: (v) => {
-        const r = lock.verify(v != null ? v : "");
-        if (r.ok) session.enterHidden();
-        else RN.Alert.alert(r.locked ? `Too many tries. Wait ${Math.ceil(r.locked / 1e3)}s` : "Wrong PIN");
-      } }
-    ], "secure-text");
-  }
-  function askNewPin(done) {
-    RN.Alert.prompt("Set PIN", "Leave empty to remove the PIN", [
-      { text: "Cancel", style: "cancel" },
-      { text: "Save", onPress: (v) => {
-        v ? lock.setPin(v) : lock.clearPin();
-        done();
-      } }
-    ], "secure-text");
-  }
   var GuildActions = findByProps("leaveGuild");
   var _a5, _b, _c, _d;
   var restFn = (_d = (_a5 = Rest == null ? void 0 : Rest.del) != null ? _a5 : Rest == null ? void 0 : Rest.delete) != null ? _d : (_c = (_b = findByProps("HTTP")) == null ? void 0 : _b.HTTP) == null ? void 0 : _c.del;
@@ -503,8 +438,7 @@
     return h(
       RN.ScrollView,
       null,
-      Row(s.hiddenMode ? "Exit hidden mode" : "Hidden mode", h(RN.Switch, { value: s.hiddenMode, onValueChange: (v) => v ? requestHidden() : session.exitHidden() })),
-      Row(lock.hasPin() ? "PIN lock: on (tap to change)" : "PIN lock: off (tap to set)", null, () => askNewPin(tick)),
+      Row(s.hiddenMode ? "Exit hidden mode" : "Hidden mode", h(RN.Switch, { value: s.hiddenMode, onValueChange: (v) => v ? session.enterHidden() : session.exitHidden() })),
       Row(`Auto-close hidden mode when idle: ${storage.idleMin ? storage.idleMin + " min" : "off"}`, null, () => {
         storage.idleMin = IDLE[(IDLE.indexOf(storage.idleMin) + 1) % IDLE.length];
         session.setIdleTimeout(storage.idleMin * 6e4);
