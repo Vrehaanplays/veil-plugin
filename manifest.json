@@ -1,0 +1,14 @@
+{
+  "name": "Veil",
+  "description": "Hidden-message mode, bulk server leave, unfriend and hide.",
+  "authors": [
+    {
+      "name": "you"
+    }
+  ],
+  "main": "index.js",
+  "vendetta": {
+    "icon": "ic_eye"
+  },
+  "hash": "0d792a6e95fa386ac4aa98043c76dbfef402199a1e95e1fd99ec008e7a42eed4"
+}
